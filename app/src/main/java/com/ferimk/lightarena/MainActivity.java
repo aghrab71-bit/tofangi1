@@ -186,7 +186,10 @@ public class MainActivity extends ComponentActivity {
     @Override public void onMessage(WebSocket conn, String message) { broadcast(message); }
     @Override public void onError(WebSocket conn, Exception ex) { }
     @Override public void onStart() { }
-    void broadcast(String message) { for (WebSocket c : getConnections()) if (c.isOpen()) c.send(message); broadcastToWeb(message); }
+    @Override public void broadcast(String message) {
+      super.broadcast(message);
+      broadcastToWeb(message);
+    }
   }
   private static class JSONObjectSafe {
     final String value;
