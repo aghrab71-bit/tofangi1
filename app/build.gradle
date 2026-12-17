@@ -10,4 +10,11 @@ android {
         versionCode 1
         versionName '0.1.0'
     }
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+dependencies {
+    implementation 'org.java-websocket:Java-WebSocket:1.5.7'
 }
