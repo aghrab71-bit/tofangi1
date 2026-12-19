@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.arshooter",
+  "appName": "کالاف VR",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
