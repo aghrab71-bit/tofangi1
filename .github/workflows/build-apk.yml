@@ -1,38 +1,52 @@
-name: Build Android APK
-
+name: Build APK
 on:
-  workflow_dispatch:
   push:
-    branches: [ main, master ]
-
-permissions:
-  contents: read
-
+    branches: [main]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '8.9'
-
+          java-version: 17
+      - run: npm install
+      - name: Bundle libraries and models for offline use
+        run: |
+          mkdir -p www/lib www/models/face
+          cp node_modules/three/build/three.min.js node_modules/three/examples/js/loaders/GLTFLoader.js node_modules/peerjs/dist/peerjs.min.js node_modules/face-api.js/dist/face-api.min.js www/lib/
+          cp -r node_modules/@mediapipe/tasks-vision www/lib/tasks-vision
+          curl -fsSL -o www/models/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task || { echo "pose model download failed"; rm -f www/models/pose_landmarker_full.task; }
+          for f in tiny_face_detector_model-weights_manifest.json tiny_face_detector_model-shard1 face_landmark_68_tiny_model-weights_manifest.json face_landmark_68_tiny_model-shard1 face_recognition_model-weights_manifest.json face_recognition_model-shard1 face_recognition_model-shard2; do
+            curl -fsSL -o www/models/face/$f https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/$f || { echo "missing $f"; rm -f www/models/face/$f; }
+          done
+          ls -lR www | head -60
+      - run: npx cap add android
+      - name: Generate app icons
+        run: npx @capacitor/assets generate --android
+      - name: Add camera permission
+        run: |
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' android/app/src/main/AndroidManifest.xml
+          grep -n "CAMERA" android/app/src/main/AndroidManifest.xml
+      - name: Lock landscape
+        run: |
+          sed -i '0,/<activity/s##<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          grep -n "screenOrientation" android/app/src/main/AndroidManifest.xml
+      - name: Set app version
+        run: |
+          V=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$V\"/" android/app/build.gradle
+          grep -n "version" android/app/build.gradle
+      - run: npx cap sync android
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace --console=plain assembleDebug
-
-      - name: Upload APK
-        if: success()
-        uses: actions/upload-artifact@v7
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
-          name: LightArena-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          name: nashane-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
