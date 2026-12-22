@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.arshooter",
+  "appName": "جنگجوی ایرانی",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
