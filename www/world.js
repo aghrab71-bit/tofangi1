@@ -50,10 +50,10 @@ const rb=rebuildGun;rebuildGun=()=>{if(!has3())return;init3();if(gunPivot)S3.rem
   if(!ok){if(gunPivot)S3.remove(gunPivot);rigG=handsG=null;gunMesh=buildGun(save.cur);gunPivot=new THREE.Group;gunPivot.add(gunMesh);flashM=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({color:0xffc850,transparent:true,opacity:0}));flashM.position.set(0,gunMesh.userData.by,gunMesh.userData.mz);gunMesh.add(flashM);S3.add(gunPivot)}};
 const aimDir=(dx=0,dy=0)=>V(dx,dy,-1).normalize().applyEuler(new THREE.Euler(me3.pitch,me3.yaw,0,'YXZ'));
 const eye=()=>V(me3.x,me3.y+1.6,me3.z);
-const PARTS=[['head',1.65,.17],['torso',1.3,.28],['torso',1,.26],['leg',.65,.23],['leg',.3,.22]];
+const HITP=[['head',1.65,.17],['torso',1.3,.28],['torso',1,.26],['leg',.65,.23],['leg',.3,.22]];
 function trace(d){const o=eye();let best=cast(o,d,150),hit=null;const r=new THREE.Ray(o,d);
   for(const id in others){const p=others[id];if(players[id]?!players[id].alive||(net.mode==='team'&&players[id].team===me().team):p.hp<=0)continue;
-    for(const[z,h,rad]of PARTS){const c=V(p.x,p.y+h,p.z),q=r.intersectSphere(new THREE.Sphere(c,rad),V(0,0,0));if(q&&q.distanceTo(o)<best){best=q.distanceTo(o);hit={id,z}}}}
+    for(const[z,h,rad]of HITP){const c=V(p.x,p.y+h,p.z),q=r.intersectSphere(new THREE.Sphere(c,rad),V(0,0,0));if(q&&q.distanceTo(o)<best){best=q.distanceTo(o);hit={id,z}}}}
   return hit}
 shoot=()=>{const now=performance.now(),g=cur(),e=E_();if(!spawned||!canFire()||now-lastShot<e.rate)return;if(ammo<=0){SFX.click();startReload();return}
   lastShot=now;ammo--;flash=1;recoil=1;SFX.shot(g);if(rigG&&!reload)rigPlay('fire');
