@@ -50,7 +50,9 @@ startGame=async kind=>{S.kind=kind;S.t0=performance.now();prevHp=100;resetItems(
 // اگر دست‌ها خراب شوند یا اسلحه بیرون از دید بیفتد، خود اسلحه بدون دست نمایش داده می‌شود
 const rb=rebuildGun;rebuildGun=()=>{if(!has3())return;init3();if(gunPivot)S3.remove(gunPivot);gunPivot=null;let ok=false;
   try{rb();if(rigG){rigG.mixer.update(0);gunPivot.position.set(.1,-.15,-.5);gunPivot.updateMatrixWorld(true);const p=new THREE.Box3().setFromObject(gunMesh).getCenter(V(0,0,0));ok=p.z<-.1&&p.z>-1.5&&Math.abs(p.x)<.45&&Math.abs(p.y)<.35}else ok=true}catch(e){console.error(e)}
-  if(!ok){if(gunPivot)S3.remove(gunPivot);rigG=handsG=null;gunMesh=buildGun(save.cur);gunPivot=new THREE.Group;gunPivot.add(gunMesh);flashM=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({color:0xffc850,transparent:true,opacity:0}));flashM.position.set(0,gunMesh.userData.by,gunMesh.userData.mz);gunMesh.add(flashM);S3.add(gunPivot)}};
+  if(!ok){if(gunPivot)S3.remove(gunPivot);rigG=handsG=null;gunMesh=buildGun(save.cur);gunPivot=new THREE.Group;gunPivot.add(gunMesh);flashM=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({color:0xffc850,transparent:true,opacity:0}));flashM.position.set(0,gunMesh.userData.by,gunMesh.userData.mz);gunMesh.add(flashM);S3.add(gunPivot)}
+  if(!rigG&&!handsG){const skin=new THREE.MeshStandardMaterial({color:0xb98363}),cloth=new THREE.MeshStandardMaterial({color:0x4a5236}),two=cur().t!=='pistol';
+    for(const[h,el]of[[[0,-.08,.08],[.09,-.24,.36]],[two?[-.02,-.05,-.14]:[-.02,-.1,.08],[-.18,-.25,.22]]]){const a=V(...h),d=V(...el).sub(a),l=d.length(),arm=new THREE.Mesh(new THREE.CylinderGeometry(.032,.045,l,10),cloth);arm.position.copy(a).addScaledVector(d,.5);arm.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());const hd=new THREE.Mesh(new THREE.SphereGeometry(.036,10,8),skin);hd.position.copy(a);gunPivot.add(arm,hd)}}};
 const aimDir=(dx=0,dy=0)=>V(dx,dy,-1).normalize().applyEuler(new THREE.Euler(me3.pitch,me3.yaw,0,'YXZ'));
 const eye=()=>V(me3.x,me3.y+[1.6,1.1,.45][me3.st||0],me3.z);
 const HITP=[['head',1.65,.17],['torso',1.3,.28],['torso',1,.26],['leg',.65,.23],['leg',.3,.22]];
@@ -158,8 +160,8 @@ Object.assign($('fire').style,{left:'calc(120px + env(safe-area-inset-left))',ri
 Object.assign($('rl').style,{right:'190px',bottom:'30px'});
 const mk=(id,text,css)=>{const b=document.createElement('button');b.id=id;b.className='gb';b.textContent=text;b.style.cssText='display:none;position:fixed;touch-action:none;'+css;document.body.appendChild(b);return b};
 const stick=mk('stick','','width:130px;height:130px;right:40px;bottom:20px;border-color:#fff;background:rgba(255,255,255,.08)'),knob=document.createElement('div');
-knob.style.cssText='position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:#fff9;pointer-events:none';stick.appendChild(knob);
-let sid=null;const steer=e=>{if(e.pointerId!==sid)return;const r=stick.getBoundingClientRect(),f=v=>Math.max(-1,Math.min(1,v/45));joy.dx=f(e.clientX-r.left-65);joy.dy=f(e.clientY-r.top-65);knob.style.transform=`translate(${joy.dx*38}px,${joy.dy*38}px)`};
+knob.style.cssText='position:absolute;left:calc(50% - 25px);top:calc(50% - 25px);width:50px;height:50px;border-radius:50%;background:#fff9;pointer-events:none';stick.appendChild(knob);
+let sid=null;const steer=e=>{if(e.pointerId!==sid)return;const r=stick.getBoundingClientRect(),f=v=>Math.max(-1,Math.min(1,v/45));joy.dx=f(e.clientX-r.left-r.width/2);joy.dy=f(e.clientY-r.top-r.height/2);knob.style.transform=`translate(${joy.dx*38}px,${joy.dy*38}px)`};
 stick.addEventListener('pointerdown',e=>{e.preventDefault();au();sid=e.pointerId;stick.setPointerCapture(sid);steer(e)});stick.addEventListener('pointermove',steer);
 ['pointerup','pointercancel','lostpointercapture'].forEach(t=>stick.addEventListener(t,()=>{sid=null;joy.dx=joy.dy=0;knob.style.transform=''}));
 const cr=mk('crouch','🧎','width:60px;height:60px;font-size:26px;right:190px;bottom:95px');let hold_=null,tap=0,before=0;
