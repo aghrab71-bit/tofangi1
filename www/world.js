@@ -5,7 +5,10 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const buf=u=>new Promise((r,j)=>{const x=new XMLHttpRequest;x.open('GET',u);x.responseType='arraybuffer';x.onload=()=>x.response&&x.response.byteLength?r(x.response):j(Error(u));x.onerror=()=>j(Error(u));x.send()});
 const CH={};
 function loadWorld(){return worldP||(worldP=(async()=>{
-  for(const u of['fflate','GLTFLoader','FBXLoader'])if(!await loadScript(['lib/'+u+'.js']))throw Error(u);
+  if(!has3()&&!await loadScript(LIBS.THREE))throw Error('THREE');
+  R_=new THREE.Ray;[A_,B_,C_,H_]=[0,1,2,3].map(()=>new THREE.Vector3);
+  const CDN='https://cdn.jsdelivr.net/npm/';
+  for(const[u,f]of[['fflate','fflate@0.6.9/umd/index.js'],['GLTFLoader','three@0.128.0/examples/js/loaders/GLTFLoader.js'],['FBXLoader','three@0.128.0/examples/js/loaders/FBXLoader.js']])if(!await loadScript(['lib/'+u+'.js',CDN+f]))throw Error(u);
   for(const k of['idle','run','back','fire','die'])CH[k]=await buf('char/'+k+'.fbx');
   const g=await new Promise(async(r,j)=>{try{new THREE.GLTFLoader().parse(await buf('map.glb'),'',r,j)}catch(e){j(e)}});
   WS=new THREE.Scene;WS.background=new THREE.Color(0x9cc4e8);WS.add(new THREE.HemisphereLight(0xffffff,0x665544,1.1));
@@ -15,11 +18,11 @@ function loadWorld(){return worldP||(worldP=(async()=>{
     let b=by.get(o.material);if(!b)by.set(o.material,b={p:[],n:[],u:[]});const P=q.attributes.position,N=q.attributes.normal,U=q.attributes.uv,solid=!/backdrop/.test(o.name);
     for(let i=0;i<P.count;i++){b.p.push(P.getX(i),P.getY(i),P.getZ(i));b.n.push(N.getX(i),N.getY(i),N.getZ(i));b.u.push(U?U.getX(i):0,U?U.getY(i):0)}
     if(solid)for(let i=0;i<P.count;i+=3){const t=[];for(let v=0;v<3;v++)t.push(P.getX(i+v),P.getY(i+v),P.getZ(i+v));addTri(t)}});
-  by.forEach((b,m)=>{const q=new THREE.BufferGeometry;[['position','p',3],['normal','n',3],['uv','u',2]].forEach(a=>q.setAttribute(a[0],new THREE.Float32BufferAttribute(b[a[1]],a[2])));m.side=THREE.DoubleSide;if(m.metalness!=null)m.metalness=0;WS.add(new THREE.Mesh(q,m))});
+  by.forEach((b,m)=>{const q=new THREE.BufferGeometry;[['position','p',3],['normal','n',3],['uv','u',2]].forEach(a=>q.setAttribute(a[0],new THREE.Float32BufferAttribute(b[a[1]],a[2])));m.side=THREE.DoubleSide;if(m.map)m.map.encoding=THREE.LinearEncoding;if(m.metalness!=null)m.metalness=0;WS.add(new THREE.Mesh(q,m))});
 })().catch(e=>{worldP=null;throw e}))}
 function addTri(t){const n=TRI.push(t)-1,x=[t[0],t[3],t[6]],z=[t[2],t[5],t[8]];
   for(let i=Math.floor(Math.min(...x)/CELL);i<=Math.floor(Math.max(...x)/CELL);i++)for(let j=Math.floor(Math.min(...z)/CELL);j<=Math.floor(Math.max(...z)/CELL);j++){const k=i+','+j;let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(n)}}
-const R_=new THREE.Ray,A_=new THREE.Vector3,B_=new THREE.Vector3,C_=new THREE.Vector3,H_=new THREE.Vector3;
+let R_,A_,B_,C_,H_;
 function cast(o,d,max){R_.set(o,d);let best=max;const seen=new Set,hl=Math.hypot(d.x,d.z),steps=Math.ceil(max*hl/(CELL/2))+1;
   for(let s=0;s<=steps;s++){const t=hl?Math.min(max,s*CELL/2/hl):0;if(t-CELL>best)break;const cx=Math.floor((o.x+d.x*t)/CELL),cz=Math.floor((o.z+d.z*t)/CELL);
     for(const k of[cx+','+cz,(cx+1)+','+cz,(cx-1)+','+cz,cx+','+(cz+1),cx+','+(cz-1)])for(const n of GRID.get(k)||[]){if(seen.has(n))continue;seen.add(n);const q=TRI[n];
@@ -86,6 +89,7 @@ const tk=tick;tick=now=>{if(S.screen!=='game'&&S.screen!=='pause')return tk(now)
   flash=Math.max(0,flash-dt*9);recoil=Math.max(0,recoil-dt*8);hitMark=Math.max(0,hitMark-dt*4);hurtFx=Math.max(0,hurtFx-dt*2.5);banner.t-=dt;zoom+=(zoomT-zoom)*Math.min(1,dt*9);
   const e=E_();spread=Math.max(e.base,spread-e.rec*dt);pops.forEach(p=>p.t-=dt);pops=pops.filter(p=>p.t>0);impacts=[];if(reload&&now-reload.t0>=reload.dur){ammo=e.mag;reload=null}
   move(dt,now);actors(dt);if(holding&&cur().auto)shoot();
-  $('ls').style.display='none';ctx.clearRect(0,0,W,H);if(S.screen==='game'){drawGun3(now);$('g3').style.visibility='visible';if(cur().t==='sniper'&&zoom>(ZOOM.sniper+1)/2)drawScope();drawFx();drawCrosshair(!!trace(aimDir()));drawHUD();
+  $('ls').style.display=S.screen==='game'&&cur().laser?'block':'none';ctx.clearRect(0,0,W,H);if(S.screen==='game'){drawGun3(now);$('g3').style.visibility='visible';if(cur().t==='sniper'&&zoom>(ZOOM.sniper+1)/2)drawScope();drawFx();drawCrosshair(!!trace(aimDir()));drawHUD();
     if(joy){ctx.strokeStyle='#fff8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(joy.x,joy.y,55,0,7);ctx.stroke();ctx.beginPath();ctx.arc(joy.x+joy.dx*40,joy.y+joy.dy*40,20,0,7);ctx.stroke()}}};
+const sh=show;show=n=>{sh(n);const b=$('ls');if(b&&n!=='game')b.style.display='none'};
 cv.before($('g3'));cv.style.touchAction='none';renderHome();
