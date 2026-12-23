@@ -1,0 +1,68 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm install
+      - name: Bundle libraries and models for offline use
+        run: |
+          mkdir -p www/lib www/models/face
+          cp node_modules/three/build/three.min.js node_modules/peerjs/dist/peerjs.min.js node_modules/face-api.js/dist/face-api.min.js www/lib/
+          cp node_modules/three/examples/js/loaders/GLTFLoader.js node_modules/three/examples/js/loaders/FBXLoader.js www/lib/
+          cp node_modules/fflate/umd/index.js www/lib/fflate.js
+          cp -r node_modules/@mediapipe/tasks-vision www/lib/tasks-vision
+          curl -fsSL -o www/models/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task || { echo "pose model download failed"; rm -f www/models/pose_landmarker_full.task; }
+          for f in tiny_face_detector_model-weights_manifest.json tiny_face_detector_model-shard1 face_landmark_68_tiny_model-weights_manifest.json face_landmark_68_tiny_model-shard1 face_recognition_model-weights_manifest.json face_recognition_model-shard1 face_recognition_model-shard2; do
+            curl -fsSL -o www/models/face/$f https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/$f || { echo "missing $f"; rm -f www/models/face/$f; }
+          done
+          ls -lR www | head -60
+      - run: npx cap add android
+      - name: Generate app icons
+        run: npx @capacitor/assets generate --android
+      - name: Lock landscape
+        run: |
+          sed -i '0,/<activity/s##<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          grep -n "screenOrientation" android/app/src/main/AndroidManifest.xml
+      - name: Set app version
+        run: |
+          V=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$V\"/" android/app/build.gradle
+          grep -n "version" android/app/build.gradle
+      - name: Use fixed signing key (new builds install over the previous one)
+        run: |
+          python3 - <<'PY'
+          p='android/app/build.gradle';s=open(p).read()
+          blk="""android {
+              signingConfigs {
+                  debug {
+                      storeFile file('../../signing/arshooter.p12')
+                      storePassword 'arshooter'
+                      keyAlias 'arshooter'
+                      keyPassword 'arshooter'
+                      storeType 'pkcs12'
+                  }
+              }"""
+          assert 'android {' in s
+          open(p,'w').write(s.replace('android {',blk,1))
+          PY
+          grep -n -A9 "signingConfigs" android/app/build.gradle
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nashane-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
