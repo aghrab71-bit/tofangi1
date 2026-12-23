@@ -1,6 +1,6 @@
 {
   "name": "ar-shooter",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "private": true,
   "dependencies": {
     "@capacitor/android": "^6.1.0",
