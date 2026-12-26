@@ -419,7 +419,7 @@ function hold(c,id){if(c.gid!==id){if(c.gun)c.root.remove(c.gun);c.gid=id;c.gun=
   c.gun.position.copy(c.root.worldToLocal(r.sub(c.grip.r.clone().applyQuaternion(q))));c.gun.quaternion.copy(rq.invert().multiply(q))}
 // اول‌شخص: فقط ساعد و دستِ خود مدل
 function onlyArms(c){c.root.traverse(o=>{if(!o.isSkinnedMesh)return;const g=o.geometry,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,ok=o.skeleton.bones.map(b=>/ForeArm|Hand/.test(b.name));
-  const ind=g.index,at=i=>ind?ind.getX(i):i,total=ind?ind.count:si.count;const keep=i=>{let s=0;for(let k=0;k<4;k++)if(ok[si.array[i*4+k]])s+=sw.array[i*4+k];return s>.5},idx=[],groups=[];
+  const ind=g.index,at=i=>ind?ind.getX(i):i,total=ind?ind.count:si.count;const keep=i=>{const J=[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)],Q=[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)];let s=0,all=0;for(let k=0;k<4;k++){all+=Q[k];if(ok[J[k]])s+=Q[k]}return s>all*.5},idx=[],groups=[];
   for(const gr of(g.groups.length?g.groups:[{start:0,count:total,materialIndex:0}])){const from=idx.length;for(let i=gr.start;i<gr.start+gr.count;i+=3)if(keep(at(i))&&keep(at(i+1))&&keep(at(i+2)))idx.push(at(i),at(i+1),at(i+2));groups.push([from,idx.length-from,gr.materialIndex])}
   g.setIndex(idx);g.clearGroups();for(const a of groups)g.addGroup(...a)})}
 let armT=0;
@@ -467,7 +467,7 @@ const gunQ=d=>new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().l
 hold=(c,id)=>{if(c.gid!==id){if(c.gun)WS.remove(c.gun);c.gid=id;c.w_=makeGun(id,1);c.gun=c.w_.g;WS.add(c.gun)}
   c.gun.visible=c.root.visible&&c.st!=='die';if(!c.gun.visible)return;c.root.updateMatrixWorld(true);
   const[F,R]=axes(c),d=F.clone();if(c===selfC)d.y=Math.tan(Math.max(-.7,Math.min(.7,me3.pitch)));d.normalize();
-  const g=wp(bone(c,c.stance===2?'Neck':'Spine2')).addScaledVector(F,c.stance===2?.3:.2).addScaledVector(R,.1);if(c.stance===2)g.y=Math.max(g.y,c.last.y+.16);else g.y-=.02;
+  const g=wp(bone(c,c.stance===2?'Neck':'Spine2')).addScaledVector(F,c.stance===2?.3:.2).addScaledVector(R,.1);if(c.stance===2){g.y=Math.max(g.y,c.last.y+.16);g.addScaledVector(F,(c.crawl||0)*.11).addScaledVector(R,(c.crawl||0)*.05)}else g.y-=.02;
   c.gun.quaternion.copy(gunQ(d));c.gun.position.copy(g.sub(c.w_.gr.r.clone().applyQuaternion(c.gun.quaternion)));armsTo(c,c.w_,R)};
 const drop0=drop;drop=id=>{const o=others[id];if(o&&o.c&&o.c.gun)WS.remove(o.c.gun);drop0(id)};
 let fps=null;
@@ -557,17 +557,40 @@ function makeIR(){const root=new THREE.Group,m=IR.scene.clone(true),src=[];IR.sc
 const mc0=makeChar;makeChar=kind=>{if(kind!=='ch15')return mc0(kind);try{return makeIR()}catch(e){console.error(e);toast('سرباز جدید بارگذاری نشد: '+e.message);return mc0('ch35')}};
 // بارگذاری سرباز جدید همراه مپ
 const lwIR=loadWorld;loadWorld=async()=>{await lwIR();if(IR)return;try{if(!await loadScript(['lib/GLTFLoader.js','https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js']))throw Error('GLTFLoader');await loadIR()}catch(e){console.error(e);toast('سرباز جدید بارگذاری نشد: '+(e.message||e))}};
-const pose0=pose;pose=(c,st)=>{if(c.kind!=='ir')return pose0(c,st);
-  const at=c.root.position.clone(),now=performance.now();if(c.last&&Math.hypot(at.x-c.last.x,at.z-c.last.z)>.008)c.moveT=now;c.last=at.clone();const walk=now-(c.moveT||0)<150;
+const pose0=pose;
+// طول چرخه (متر)، سهم تماس با زمین، بلندی پا، پایین آمدن لگن
+const GAIT={walk:{S:1.4,d:.6,lift:.13,drop:.05},run:{S:2.3,d:.34,lift:.3,drop:.1},crouch:{S:1,d:.62,lift:.09,drop:.3}};
+pose=(c,st)=>{if(c.kind!=='ir')return pose0(c,st);
+  const at=c.root.position.clone(),now=performance.now(),dt=Math.min(.1,(now-(c.tm||now))/1000);c.tm=now;
+  let dx=c.last?at.x-c.last.x:0,dz=c.last?at.z-c.last.z:0,dist=Math.hypot(dx,dz);if(dist>2)dist=0;c.last=at.clone();
+  const speed=dt?dist/dt:0;c.spd=(c.spd||0)+(speed-(c.spd||0))*Math.min(1,dt*12);if(dist>.002)c.dir=V(dx/dist,0,dz/dist);
+  c.w=(c.w||0)+((c.spd>.25?1:0)-(c.w||0))*Math.min(1,dt*10);
   c.stance=st;keepPose(c);
-  const want=c.st==='die'?'Idle':c.st==='throw'?'Grenade_Gesture':st===2?'Prone_Idle':st===1?(walk?'Crouch_Walk':'Crouch_Idle'):c.st==='run'?'Run':c.st==='back'?'Walk':'Idle';
+  const want=c.st==='die'?'Idle':c.st==='throw'?'Grenade_Gesture':st===2?'Prone_Idle':st===1?'Crouch_Idle':'Idle';
   if(want!==c.cur){c.real[c.cur].fadeOut(.15);c.real[want].reset().fadeIn(.15).play();c.cur=want}
-  c.root.rotation.order='YXZ';c.root.rotation.x=0;
+  c.root.rotation.order='YXZ';c.root.rotation.x=0;c.crawl=0;
   if(c.st==='die'){c.dieT=c.dieT||now;const k=Math.min(1,(now-c.dieT)/600);c.root.rotation.x=-k*1.5;c.root.position.y+=k*.14;return}
-  c.dieT=0;
-  if(st===2&&walk){c.root.position.y+=Math.abs(Math.sin(now/130))*.03}
-  if(st===1){c.root.updateMatrixWorld(true);const[F]=axes(c),feet=['Left','Right'].map(s=>wp(bone(c,s+'Foot')));c.root.position.y-=.22;c.root.updateMatrixWorld(true);
-    ['Left','Right'].forEach((s,i)=>ik(bone(c,s+'UpLeg'),bone(c,s+'Leg'),()=>wp(bone(c,s+'Foot')),feet[i],F))}};
+  c.dieT=0;const[F,R]=axes(c);
+  if(st===2){ // سینه‌خیز: زانوها یکی‌درمیان جمع می‌شوند و تنه همراهشان می‌چرخد
+    c.ph=((c.ph||0)+dist/.9)%1;const a=c.ph*6.2832,w=c.w;c.crawl=Math.sin(a)*w;
+    c.root.rotation.y+=Math.sin(a)*.09*w;c.root.position.y+=Math.abs(Math.sin(a))*.05*w;c.root.updateMatrixWorld(true);
+    for(const[s,side,o]of[['Left',-1,0],['Right',1,3.1416]]){const k=Math.max(0,Math.sin(a+o))*w;if(k<.01)continue;
+      const up=bone(c,s+'UpLeg'),lo=bone(c,s+'Leg'),end=bone(c,s+'Foot');
+      let v=wp(lo).sub(wp(up));turn(up,v,v.clone().addScaledVector(R,side*v.length()*.9*k));
+      v=wp(end).sub(wp(lo));turn(lo,v,v.clone().addScaledVector(R,side*v.length()*.5*k).addScaledVector(F,v.length()*1.1*k))}
+    return}
+  const g=st===1?GAIT.crouch:c.spd>3?GAIT.run:GAIT.walk;if(c.spd>.25)c.ph=((c.ph||0)+dist/g.S)%1;
+  c.root.updateMatrixWorld(true);
+  const m=c.dir||F,legs=['Left','Right'].map((s,i)=>{const foot=bone(c,s+'Foot'),p=wp(foot),q=foot.getWorldQuaternion(new THREE.Quaternion);
+    const lat=p.clone().sub(at).dot(R),fore=p.clone().sub(at).dot(F),u=((c.ph||0)+i*.5)%1,half=g.S*g.d/2;let along,up=0;
+    if(u<g.d)along=half-u*g.S; // پای روی زمین دقیقاً به اندازه‌ی حرکت بدن عقب می‌رود
+    else{const k=(u-g.d)/(1-g.d),e=k*k*(3-2*k);along=-half+2*half*e;up=Math.sin(k*3.1416)*g.lift}
+    const t=at.clone().addScaledVector(R,lat).addScaledVector(F,fore*(1-c.w)).addScaledVector(m,along*c.w);t.y=p.y+up*c.w;
+    return{s,foot,q,t}});
+  c.root.position.y-=(st===1?.22:0)*(1-c.w)+g.drop*c.w-Math.abs(Math.sin((c.ph||0)*6.2832))*.025*c.w;c.root.updateMatrixWorld(true);
+  for(const l of legs){ik(bone(c,l.s+'UpLeg'),bone(c,l.s+'Leg'),()=>wp(l.foot),l.t,F);
+    l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(new THREE.Quaternion).invert().multiply(l.q));l.foot.updateMatrixWorld(true)}};
+MOD.push('LeftFoot','RightFoot');
 const hold0=hold;hold=(c,id)=>{if(c.kind==='ir'&&c.st==='throw'){if(c.gun)c.gun.visible=false;return}hold0(c,id)};
 const use0=useItem;useItem=k=>{const n=inv[k];use0(k);if(k!=='drone'&&inv[k]<n)me3.throwT=performance.now()+1100};
 
