@@ -554,7 +554,9 @@ function makeIR(){const root=new THREE.Group,m=IR.scene.clone(true),src=[];IR.sc
   real.Grenade_Gesture.setLoop(THREE.LoopOnce);real.Grenade_Gesture.clampWhenFinished=true;
   const act={};for(const k of['idle','run','back','fire','die','throw'])act[k]=mix.clipAction(new THREE.AnimationClip('_'+k,1,[]));
   real.Idle.play();act.idle.play();WS.add(root);return{root,mix,act,real,cur:'Idle',st:'idle',kind:'ir'}}
-const mc0=makeChar;makeChar=kind=>kind==='ch15'?makeIR():mc0(kind);
+const mc0=makeChar;makeChar=kind=>{if(kind!=='ch15')return mc0(kind);try{return makeIR()}catch(e){console.error(e);toast('سرباز جدید بارگذاری نشد: '+e.message);return mc0('ch35')}};
+// بارگذاری سرباز جدید همراه مپ
+const lwIR=loadWorld;loadWorld=async()=>{await lwIR();if(IR)return;try{if(!await loadScript(['lib/GLTFLoader.js','https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js']))throw Error('GLTFLoader');await loadIR()}catch(e){console.error(e);toast('سرباز جدید بارگذاری نشد: '+(e.message||e))}};
 const pose0=pose;pose=(c,st)=>{if(c.kind!=='ir')return pose0(c,st);
   const at=c.root.position.clone(),now=performance.now();if(c.last&&Math.hypot(at.x-c.last.x,at.z-c.last.z)>.008)c.moveT=now;c.last=at.clone();const walk=now-(c.moveT||0)<150;
   c.stance=st;keepPose(c);
